@@ -3,7 +3,7 @@
 // handle so automated playtests can read (not fake) the simulation.
 
 import { VIEW_W, VIEW_H, QUESTS } from './config.js';
-import { createWorld, updateWorld, toggleCart, findRoute } from './world.js';
+import { createWorld, updateWorld, toggleCart, findRoute, talkTo } from './world.js';
 import { drawGame } from './render.js';
 import * as audio from './audio.js';
 
@@ -51,6 +51,7 @@ window.addEventListener('keydown', (event) => {
     return;
   }
   if (key === 'e') { toggleCart(world); return; }
+  if (key === 't') { talkTo(world); return; }
   if (key === 'p' || key === 'escape') {
     if (world.mode === 'play') world.mode = 'pause';
     else if (world.mode === 'pause') world.mode = 'play';
@@ -84,10 +85,12 @@ canvas.addEventListener('pointerdown', (event) => {
     };
     return;
   }
-  world.moveTarget = {
-    x: sx - VIEW_W / 2 + world.cam.x,
-    y: sy - VIEW_H / 2 + world.cam.y,
-  };
+  const wx = sx - VIEW_W / 2 + world.cam.x;
+  const wy = sy - VIEW_H / 2 + world.cam.y;
+  // Tapping a villager talks to them instead of walking there.
+  const npc = world.npcs.find(n => Math.hypot(n.x - wx, n.y - 40 - wy) < 62);
+  if (npc && !world.driving) { talkTo(world, npc); return; }
+  world.moveTarget = { x: wx, y: wy };
 });
 
 // Deterministic screenshot states: ?shot=cover|start|play|end
@@ -112,23 +115,33 @@ function applyShot(name) {
     return;
   }
   if (name === 'cover') {
-    // On foot beside the loaded cart at the market, quest 2 route west.
+    // Golden dusk at the market: courier chatting with Mabel beside the
+    // loaded cart, lamps coming on, quest 2 route west on the minimap.
     world.mode = 'play';
+    world.dayT = 0.70; world.weather = 'sun'; world.rainAmt = 0;
     world.questIndex = 1;
     world.carrying = '3 parcels';
-    world.coins = 50; world.score = 125; world.clock = 74;
+    world.coins = 50; world.score = 140; world.clock = 74;
+    world.talkedCount = 1;
     world.player.x = 1462; world.player.y = 1408; world.player.dir = 1;
     world.player.walkPhase = 2.2; world.player.moving = true; world.player.speed = 180;
     world.cart.x = 1618; world.cart.y = 1468; world.cart.angle = -0.38;
     world.cam.x = 1590; world.cam.y = 1292;
     world.discovered = new Set(['market', 'clock']);
     world.toast = null; world.toastT = 0;
+    // Mabel stands right by the courier, mid-conversation.
+    const mabel = world.npcs[0];
+    mabel.x = 1396; mabel.y = 1412; mabel.tx = mabel.x; mabel.ty = mabel.y;
+    mabel.dir = 1; mabel.moving = false; mabel.talked = true;
+    world.talk = { name: mabel.name, line: mabel.line, x: mabel.x, y: mabel.y };
+    world.talkT = 4.6;
     world.route = findRoute(world.player.x, world.player.y, QUESTS[1].x, QUESTS[1].y);
     return;
   }
   if (name === 'play') {
-    // Driving the cart west on the mill road, route line ahead.
+    // Driving the cart west on the mill road through passing rain.
     world.mode = 'play';
+    world.dayT = 0.56; world.weather = 'rain'; world.rainAmt = 1;
     world.questIndex = 1;
     world.carrying = '3 parcels';
     world.coins = 50; world.score = 150; world.clock = 168;
@@ -143,9 +156,12 @@ function applyShot(name) {
     return;
   }
   if (name === 'end') {
+    // Starlit festival night: lamps, moon, all 9 quests checked.
     world.mode = 'win';
+    world.dayT = 0.86; world.weather = 'sun'; world.rainAmt = 0;
     world.questIndex = QUESTS.length;
-    world.coins = 300; world.score = 800; world.clock = 754;
+    world.coins = 450; world.score = 1150; world.clock = 754;
+    world.talkedCount = 10;
     world.player.x = 2025; world.player.y = 1385; world.player.dir = -1;
     world.cart.x = 1975; world.cart.y = 1510; world.cart.angle = -0.3;
     world.cam.x = 1720; world.cam.y = 1210;
