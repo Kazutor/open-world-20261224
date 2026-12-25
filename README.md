@@ -1,4 +1,4 @@
-# Emberwick Vale Courier — 1 open valley, 8 landmarks, 6 quests, walk + drive cart, minimap route
+# Emberwick Vale Courier II — 1 open valley, 8 landmarks, 9 quests, day-night + rain, talk to 10 villagers
 
 [![make.fun bounty](https://make.fun/badge/best-open-world-game-20261224-0000.svg)](https://make.fun/bounty/best-open-world-game-20261224-0000)
 [![rank](https://make.fun/badge/best-open-world-game-20261224-0000/Kazutor/open-world-20261224/rank.svg)](https://make.fun/bounty/best-open-world-game-20261224-0000)
@@ -29,18 +29,25 @@ on a 1280×720 canvas; no external assets, no network requests.
   bridge (the only river crossing), a pine lookout tower, a red barn with
   sunflowers and silo, a waterfall with rainbow and crystals, and a striped
   beacon whose beam sweeps the vale once lit. Discovering each scores +25.
-- **A task** — a 6-quest chain criss-crossing the valley: pick up parcels,
-  deliver to the mill, collect lantern oil at the farm, light Beacon Hill,
-  fetch a festival crystal from the falls, return to Clocktower Square for
-  the festival-complete screen with time, coins and score.
-- **A living valley** — 10 named villagers wandering the plaza, grazing
-  sheep, birds, drifting cloud shadows, crop fields, a sparkling river,
-  collisions with houses/trees/water, pause (P), mute (M), restart (R), and
-  synthesized WebAudio chimes, fanfares and birdsong.
+- **A task** — a 9-quest chain criss-crossing the valley from morning to
+  starlit night: parcels to the mill, flour up to Pinewatch (ring the bell),
+  lantern oil from the farm, light Beacon Hill, a festival crystal from the
+  falls, warn the bridge keeper, gather sunflowers, and return to Clocktower
+  Square for the festival-complete screen with time, coins and score.
+- **Day-night + weather** — a full 4-minute day cycle (morning gold, dusk
+  amber, starlit night with moon, village lamps and a courier lantern) and
+  passing rain that veils the vale, plus a live clock + DAY/DUSK/NIGHT/RAIN
+  readout in the HUD.
+- **Talk to everyone** — all 10 named villagers (Mabel, Tomas, Pip, Sana,
+  Old Bram, Wren, Ivo, Lulu, Fen, Ada) have their own lines and hints; walk
+  up and press **T** (or tap them) for a speech bubble, +15 score each.
+- **A living valley** — grazing sheep, birds, drifting cloud shadows, crop
+  fields, a sparkling river, collisions with houses/trees/water, pause (P),
+  mute (M), restart (R), and synthesized WebAudio chimes, fanfares, birdsong.
 
-Controls: WASD / arrow keys walk & drive, E enter/exit cart, SHIFT hurry,
-click (or click the minimap) to go there, ENTER starts, P pause, M mute,
-R restart.
+Controls: WASD / arrow keys walk & drive, E enter/exit cart, T talk to a
+villager, SHIFT hurry, click (or click the minimap) to go there, ENTER
+starts, P pause, M mute, R restart.
 
 ## Run it
 
