@@ -3,7 +3,7 @@
 
 import {
   WORLD_W, WORLD_H, NODES, ROADS, RIVER, BRIDGE, LANDMARKS, QUESTS,
-  HOUSES, NPC_NAMES, NPC_COLORS, makeRng, dist, distToSegment,
+  HOUSES, NPC_NAMES, NPC_COLORS, NPC_LINES, makeRng, dist, distToSegment,
 } from './config.js';
 import * as audio from './audio.js';
 
@@ -12,7 +12,7 @@ export function createWorld() {
   const trees = scatterTrees(rng);
   const flowers = scatterFlowers(rng);
   const npcs = NPC_NAMES.map((name, i) => ({
-    name, color: NPC_COLORS[i],
+    name, color: NPC_COLORS[i], line: NPC_LINES[name], talked: false,
     x: 1450 + rng() * 380, y: 1180 + rng() * 330,
     tx: 0, ty: 0, wait: rng() * 3, phase: rng() * 6.28, dir: 1, moving: false,
   }));
@@ -37,7 +37,53 @@ export function createWorld() {
     particles: [], confetti: [],
     route: [], routeKey: '',
     shotFrozen: false,
+    // Day-night + weather: dayT 0..1 (0.30 = morning start, one full cycle
+    // is 240 s of play); weather cycles sun -> clouds -> rain -> sun.
+    dayT: 0.30, weather: 'sun', weatherT: 55, rainAmt: 0,
+    talk: null, talkT: 0, talkedCount: 0,
   };
+}
+
+// 0 = deep night, 1 = full daylight; dusk/dawn sit in between.
+export function daylight(world) {
+  const t = world.dayT;
+  const sun = Math.sin((t - 0.22) / 0.56 * Math.PI); // dawn 05:17, dusk 18:43
+  return Math.max(0, Math.min(1, sun * 1.5));
+}
+
+export function clockLabel(world) {
+  const hours = world.dayT * 24;
+  const h = Math.floor(hours);
+  const m = Math.floor((hours - h) * 60);
+  return String(h).padStart(2, '0') + ':' + String(m).padStart(2, '0');
+}
+
+// Nearest villager in talking range, or null. On foot only — no shouting
+// from the cart.
+export function nearNpc(world) {
+  if (world.driving || world.mode !== 'play') return null;
+  let best = null, bestD = 118;
+  for (const npc of world.npcs) {
+    const d = dist(world.player.x, world.player.y, npc.x, npc.y);
+    if (d < bestD) { bestD = d; best = npc; }
+  }
+  return best;
+}
+
+export function talkTo(world, npc) {
+  const target = npc || nearNpc(world);
+  if (!target) return false;
+  world.talk = { name: target.name, line: target.line, x: target.x, y: target.y };
+  world.talkT = 4.6;
+  target.wait = Math.max(target.wait, 3.2);
+  target.dir = world.player.x >= target.x ? 1 : -1;
+  if (!target.talked) {
+    target.talked = true;
+    world.talkedCount += 1;
+    world.score += 15;
+  }
+  audio.sfxPickup();
+  return true;
 }
 
 function nearRoadOrRiver(x, y, pad) {
@@ -178,11 +224,10 @@ function burst(world, x, y, colors, n, power) {
 function completeQuest(world) {
   const quest = currentQuest(world);
   if (!quest) return;
-  const isPickup = world.questIndex % 2 === 0;
+  const isPickup = Boolean(quest.carryAfter) && quest.carryAfter !== world.carrying;
   world.coins += 50;
   world.score += 100;
-  world.carrying = isPickup ? quest.carry : null;
-  if (world.questIndex === 3) world.carrying = null; // oil burned in the beacon
+  world.carrying = quest.carryAfter;
   world.toast = quest.say;
   world.toastT = 4.2;
   burst(world, quest.x, quest.y - 30, ['#ffd166', '#ff5d8f', '#ffffff', '#06d6a0'], 42, 240);
@@ -224,6 +269,22 @@ export function toggleCart(world) {
 export function updateWorld(world, input, dt) {
   world.time += dt;
   if (world.toastT > 0) world.toastT -= dt;
+  if (world.talkT > 0) world.talkT -= dt;
+  // The vale's day turns and its weather passes, even behind the menus.
+  world.dayT = (world.dayT + dt / 240) % 1;
+  world.weatherT -= dt;
+  if (world.weatherT <= 0) {
+    world.weather = world.weather === 'sun' ? 'clouds'
+      : world.weather === 'clouds' ? 'rain' : 'sun';
+    world.weatherT = world.weather === 'rain' ? 34 : 52;
+    if (world.mode === 'play') {
+      world.toast = world.weather === 'rain' ? 'Rain over the vale — mind the wet roads!'
+        : world.weather === 'sun' ? 'The sun is back over Emberwick Vale.' : 'Clouds gathering...';
+      world.toastT = 3;
+    }
+  }
+  const rainTarget = world.weather === 'rain' ? 1 : 0;
+  world.rainAmt += Math.max(-dt * 0.5, Math.min(dt * 0.5, rainTarget - world.rainAmt));
 
   // Ambient life always drifts, even behind the start and win screens.
   for (const npc of world.npcs) {
