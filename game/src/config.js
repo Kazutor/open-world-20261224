@@ -1,6 +1,7 @@
-// Emberwick Vale Courier — world data: one open valley, 8 named landmarks,
-// a road graph for the gold quest route, and a 6-quest courier chain.
-// Everything is original and drawn in code; there are no external assets.
+// Emberwick Vale Courier II — world data: one open valley, 8 named landmarks,
+// a road graph for the gold quest route, and a 9-quest courier chain that
+// runs through a full day-night cycle with passing rain and 10 villagers
+// you can stop and talk to. Everything is original and drawn in code.
 
 export const VIEW_W = 1280;
 export const VIEW_H = 720;
@@ -8,7 +9,7 @@ export const WORLD_W = 3200;
 export const WORLD_H = 2400;
 
 export const TITLE = 'EMBERWICK VALE COURIER';
-export const TAGLINE = '1 open valley · 8 landmarks · 6 quests · walk + drive · minimap route';
+export const TAGLINE = '1 open valley · 8 landmarks · 9 quests · day-night + rain · talk to 10 villagers';
 
 // Road graph nodes. The gold route line is a shortest path over these.
 export const NODES = {
@@ -52,24 +53,47 @@ export const LANDMARKS = [
   { id: 'beacon',   name: 'Beacon Hill',       x: 2620, y: 1900, icon: 'beacon', color: '#ff7043' },
 ];
 
-// Six courier quests that criss-cross the whole valley: walk the town,
-// drive the long roads, light the beacon, and come home for the festival.
+// Nine courier quests that criss-cross the whole valley from morning to
+// night: walk the town, drive the long roads, ring the pine bell, cross
+// the Stonebridge in the rain, light the beacon, come home for the festival.
+// carryAfter = what is on your back once this quest completes.
 export const QUESTS = [
-  { verb: 'Pick up 3 parcels', place: 'Emberwick Market', x: 1600, y: 1330, carry: '3 parcels',
+  { verb: 'Pick up 3 parcels', place: 'Emberwick Market', x: 1600, y: 1330, carryAfter: '3 parcels',
     say: 'Parcels loaded! The miller is waiting west.' },
-  { verb: 'Deliver the parcels', place: 'Willow Mill', x: 560, y: 990, carry: '3 parcels',
-    say: 'Flour sacks traded. The farm has lantern oil.' },
-  { verb: 'Collect lantern oil', place: 'Sunflower Farm', x: 760, y: 1800, carry: 'lantern oil',
+  { verb: 'Deliver the parcels', place: 'Willow Mill', x: 560, y: 990, carryAfter: 'flour sacks',
+    say: 'Flour sacks traded. Pinewatch wants its share!' },
+  { verb: 'Deliver flour, ring the bell', place: 'Pinewatch Tower', x: 1100, y: 600, carryAfter: null,
+    say: 'Bell rung! The farm has lantern oil ready.' },
+  { verb: 'Collect lantern oil', place: 'Sunflower Farm', x: 760, y: 1800, carryAfter: 'lantern oil',
     say: 'Oil secured. Beacon Hill must shine tonight!' },
-  { verb: 'Light the great lantern', place: 'Beacon Hill', x: 2620, y: 1980, carry: 'lantern oil',
+  { verb: 'Light the great lantern', place: 'Beacon Hill', x: 2620, y: 1980, carryAfter: null,
     say: 'The beacon blazes! One crystal for the festival.' },
-  { verb: 'Collect a festival crystal', place: 'Crystal Falls', x: 2620, y: 820, carry: 'festival crystal',
-    say: 'Crystal in hand. Home to the Clocktower!' },
-  { verb: 'Return for the festival', place: 'Clocktower Square', x: 1765, y: 1210, carry: 'festival crystal',
-    say: 'The whole vale is celebrating!' },
+  { verb: 'Collect a festival crystal', place: 'Crystal Falls', x: 2620, y: 820, carryAfter: 'festival crystal',
+    say: 'Crystal in hand. The bridge keeper needs a word!' },
+  { verb: 'Warn the bridge keeper', place: 'Stonebridge', x: 2095, y: 1010, carryAfter: 'festival crystal',
+    say: 'Keeper warned. Sunflowers for the festival table!' },
+  { verb: 'Gather festival sunflowers', place: 'Sunflower Farm', x: 845, y: 1830, carryAfter: 'crystal + sunflowers',
+    say: 'Flowers picked. Home to the Clocktower!' },
+  { verb: 'Return for the festival', place: 'Clocktower Square', x: 1765, y: 1210, carryAfter: null,
+    say: 'The whole vale is celebrating under the stars!' },
 ];
 
 export const NPC_NAMES = ['Mabel', 'Tomas', 'Pip', 'Sana', 'Old Bram', 'Wren', 'Ivo', 'Lulu', 'Fen', 'Ada'];
+
+// Every villager has something to say — walk up and press T (or tap them).
+// Lines double as gentle hints about the vale and the quest chain.
+export const NPC_LINES = {
+  Mabel: 'Morning, courier! Parcels first, gossip second. That is the rule.',
+  Tomas: 'Rain later, mark my words. The cart handles wet roads fine.',
+  Pip: 'I counted 340 trees in the vale. Twice. Race you to the mill?',
+  Sana: 'The gold line on your map always knows the road. Trust it.',
+  'Old Bram': 'Stonebridge is the only dry crossing. River takes the rest.',
+  Wren: 'Ring the Pinewatch bell loud — I want to hear it from here!',
+  Ivo: 'Beacon oil, festival crystal, sunflowers... a proper courier day.',
+  Lulu: 'When night falls the lamps come on. Prettiest vale in the world.',
+  Fen: 'Sheep graze west of town. They judge everyone. Even you.',
+  Ada: 'Talk to everyone, dear. A courier who chats never gets lost.',
+};
 export const NPC_COLORS = ['#e4572e', '#2e86ab', '#f2b705', '#7c4dbd', '#1b7a43',
                            '#d6336c', '#0ca678', '#e8590c', '#1971c2', '#a61e4d'];
 
