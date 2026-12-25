@@ -6,7 +6,7 @@ import {
   VIEW_W, VIEW_H, WORLD_W, WORLD_H, NODES, ROADS, RIVER, BRIDGE,
   LANDMARKS, QUESTS, HOUSES, FIELDS, TITLE, TAGLINE, dist,
 } from './config.js';
-import { currentQuest, actorPos, routeDistance } from './world.js';
+import { currentQuest, actorPos, routeDistance, daylight, clockLabel, nearNpc } from './world.js';
 
 const FONT = '"Trebuchet MS", "Segoe UI", system-ui, sans-serif';
 
@@ -622,7 +622,7 @@ function drawBeacon(ctx, world, lm) {
   }
   ctx.fillStyle = '#37474f';
   rr(ctx, lm.x - 34, lm.y - 158, 68, 42, 8); ctx.fill();
-  const lit = world.questIndex > 3 || world.mode === 'win';
+  const lit = world.questIndex > 4 || world.mode === 'win';
   ctx.fillStyle = lit ? '#ffe082' : '#90a4ae';
   ctx.beginPath(); ctx.arc(lm.x, lm.y - 137, 19, 0, 6.29); ctx.fill();
   ctx.fillStyle = '#263238';
@@ -910,6 +910,116 @@ export function drawMap(ctx, world, x, y, w, h, withLabels) {
   text(ctx, 'N ↑', x + w - 30, y + 20, 17, '#123524', 'center');
 }
 
+// --- Sky: day-night tint, stars, lamps, rain ---------------------------------
+function drawSky(ctx, world, cam) {
+  const light = daylight(world);
+  const dark = 1 - light;
+  if (dark > 0.02) {
+    // Dusk is amber, night is deep blue; blend by darkness.
+    const dusk = Math.max(0, 1 - Math.abs(dark - 0.45) / 0.45);
+    ctx.fillStyle = `rgba(255,122,40,${(dusk * 0.20).toFixed(3)})`;
+    ctx.fillRect(0, 0, VIEW_W, VIEW_H);
+    ctx.fillStyle = `rgba(10,18,58,${(dark * 0.52).toFixed(3)})`;
+    ctx.fillRect(0, 0, VIEW_W, VIEW_H);
+  }
+  if (dark > 0.55) {
+    // Stars + moon fade in at night.
+    const a = (dark - 0.55) / 0.45;
+    ctx.fillStyle = `rgba(255,255,240,${(a * 0.9).toFixed(3)})`;
+    for (let i = 0; i < 90; i++) {
+      const sx = (i * 173 + 41) % VIEW_W;
+      const sy = (i * 97 + 23) % 330;
+      const tw = 0.6 + 0.4 * Math.sin(world.time * 2 + i * 1.7);
+      ctx.globalAlpha = a * tw;
+      ctx.beginPath(); ctx.arc(sx, sy, i % 7 === 0 ? 2.4 : 1.4, 0, 6.29); ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+    ctx.fillStyle = `rgba(250,246,220,${a.toFixed(3)})`;
+    ctx.beginPath(); ctx.arc(VIEW_W - 430, 86, 27, 0, 6.29); ctx.fill();
+    ctx.fillStyle = `rgba(10,18,58,${(a * 0.85).toFixed(3)})`;
+    ctx.beginPath(); ctx.arc(VIEW_W - 416, 78, 23, 0, 6.29); ctx.fill();
+  }
+  if (dark > 0.3) {
+    // Village lamps + warm windows glow after dusk.
+    const glow = Math.min(1, (dark - 0.3) / 0.5);
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    const lamp = (wx, wy, r) => {
+      const x = wx + VIEW_W / 2 - cam.x, y = wy + VIEW_H / 2 - cam.y;
+      if (x < -r || x > VIEW_W + r || y < -r || y > VIEW_H + r) return;
+      const g = ctx.createRadialGradient(x, y, 4, x, y, r);
+      g.addColorStop(0, `rgba(255,205,110,${(0.36 * glow).toFixed(3)})`);
+      g.addColorStop(1, 'rgba(255,205,110,0)');
+      ctx.fillStyle = g;
+      ctx.beginPath(); ctx.arc(x, y, r, 0, 6.29); ctx.fill();
+    };
+    for (const h of HOUSES) lamp(h[0] + h[2] / 2, h[1] + h[3] * 0.62, 105);
+    lamp(1600, 1230, 260); lamp(1765, 1120, 170); lamp(2095, 900, 150);
+    lamp(world.player.x, world.player.y - 40, 150); // courier lantern
+    ctx.restore();
+  }
+  if (world.rainAmt > 0.02) {
+    // Passing rain: slanted streaks + a grey veil + puddle rings.
+    ctx.fillStyle = `rgba(70,90,115,${(world.rainAmt * 0.20).toFixed(3)})`;
+    ctx.fillRect(0, 0, VIEW_W, VIEW_H);
+    ctx.strokeStyle = `rgba(190,220,245,${(world.rainAmt * 0.75).toFixed(3)})`;
+    ctx.lineWidth = 2.2;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    const fall = (world.time * 780) % 90;
+    for (let i = 0; i < 150; i++) {
+      const x = ((i * 211 + 37) % (VIEW_W + 160)) - 80 + fall * 0.28;
+      const y = ((i * 149 + fall * 3) % (VIEW_H + 90)) - 45;
+      ctx.moveTo(x, y);
+      ctx.lineTo(x - 7, y + 24);
+    }
+    ctx.stroke();
+  }
+}
+
+// Speech bubble over the villager you are talking to + T prompt nearby.
+function drawTalk(ctx, world, cam) {
+  if (world.mode !== 'play') return;
+  if (world.talkT > 0 && world.talk) {
+    const npc = world.npcs.find(n => n.name === world.talk.name);
+    const wx = npc ? npc.x : world.talk.x;
+    const wy = npc ? npc.y : world.talk.y;
+    const x = wx + VIEW_W / 2 - cam.x;
+    const y = wy + VIEW_H / 2 - cam.y - 128;
+    ctx.font = `700 17px ${FONT}`;
+    const words = world.talk.line.split(' ');
+    const lines = [''];
+    for (const w of words) {
+      if (ctx.measureText(lines[lines.length - 1] + ' ' + w).width > 300) lines.push(w);
+      else lines[lines.length - 1] = (lines[lines.length - 1] + ' ' + w).trim();
+    }
+    const w = Math.max(...lines.map(l => ctx.measureText(l).width)) + 36;
+    const h = 34 + lines.length * 23;
+    const bx = Math.max(14, Math.min(VIEW_W - w - 14, x - w / 2));
+    const by = Math.max(132, y - h);
+    ctx.save();
+    ctx.globalAlpha = Math.min(1, world.talkT / 0.4);
+    ctx.shadowColor = 'rgba(0,0,0,0.4)';
+    ctx.shadowBlur = 10;
+    rr(ctx, bx, by, w, h, 14);
+    ctx.fillStyle = 'rgba(255,252,240,0.97)';
+    ctx.fill();
+    ctx.shadowBlur = 0;
+    ctx.beginPath();
+    ctx.moveTo(x - 10, by + h - 2); ctx.lineTo(x + 10, by + h - 2); ctx.lineTo(x, by + h + 16);
+    ctx.closePath(); ctx.fill();
+    text(ctx, world.talk.name, bx + 18, by + 19, 16, '#c24e1e');
+    lines.forEach((l, i) => text(ctx, l, bx + 18, by + 44 + i * 23, 17, '#263238', 'left', 700));
+    ctx.restore();
+    return;
+  }
+  const npc = nearNpc(world);
+  if (npc) {
+    labelPlate(ctx, `T — talk to ${npc.name}`,
+               npc.x + VIEW_W / 2 - cam.x, npc.y + VIEW_H / 2 - cam.y - 128, '#06d6a0');
+  }
+}
+
 // --- HUD ---------------------------------------------------------------------
 function drawHud(ctx, world) {
   const quest = currentQuest(world);
@@ -933,10 +1043,12 @@ function drawHud(ctx, world) {
   const mins = Math.floor(world.clock / 60);
   const secs = Math.floor(world.clock % 60).toString().padStart(2, '0');
   const speed = Math.round((world.driving ? world.cart.speed : world.player.speed) / 9);
-  text(ctx, `Coins ${world.coins}   ★ ${world.score}   ${mins}:${secs}   ${world.discovered.size}/8 landmarks   ${world.driving ? 'Cart' : 'Foot'} ${speed} km/h`,
-       36, VIEW_H - 36, 20, '#ffffff');
-  text(ctx, 'WASD move · E cart · SHIFT hurry · CLICK go there · P pause · M mute · R restart',
-       VIEW_W - 36, VIEW_H - 36, 16.5, '#cfe8c9', 'right', 700);
+  const skyIcon = world.rainAmt > 0.4 ? 'RAIN' : daylight(world) < 0.35 ? 'NIGHT'
+    : daylight(world) < 0.75 ? 'DUSK' : 'DAY';
+  text(ctx, `Coins ${world.coins}  ★ ${world.score}  ${mins}:${secs}  ${world.discovered.size}/8 landmarks  talked ${world.talkedCount}/10  ${clockLabel(world)} ${skyIcon}  ${speed} km/h`,
+       36, VIEW_H - 36, 18.5, '#ffffff');
+  text(ctx, 'WASD · E cart · T talk · SHIFT · CLICK · P/M/R',
+       VIEW_W - 36, VIEW_H - 36, 16, '#cfe8c9', 'right', 700);
   // Toast.
   if (world.toastT > 0 && world.toast) {
     ctx.font = `800 24px ${FONT}`;
@@ -966,18 +1078,18 @@ function drawStartScreen(ctx, world) {
   panel(ctx, 34, 30, 452, 660, 0.94);
   text(ctx, 'EMBERWICK', 260, 84, 54, '#ffd166', 'center');
   text(ctx, 'VALE COURIER', 260, 134, 54, '#ffffff', 'center');
-  text(ctx, '1 open valley · 8 landmarks · 6 quests', 260, 170, 19, '#cfe8c9', 'center', 700);
-  text(ctx, 'walk + drive cart · minimap route', 260, 194, 19, '#cfe8c9', 'center', 700);
-  text(ctx, 'You are the vale courier. Cross one open valley', 260, 228, 18, '#ffffff', 'center', 700);
-  text(ctx, 'on foot and by cart: follow the gold route on the', 260, 252, 18, '#ffffff', 'center', 700);
-  text(ctx, 'map, deliver to 8 named landmarks, light the', 260, 276, 18, '#ffffff', 'center', 700);
-  text(ctx, 'beacon, and bring the crystal home to the festival.', 260, 300, 17, '#ffffff', 'center', 700);
+  text(ctx, '1 open valley · 8 landmarks · 9 quests', 260, 168, 19, '#cfe8c9', 'center', 700);
+  text(ctx, 'day-night + rain · talk to 10 villagers', 260, 192, 19, '#cfe8c9', 'center', 700);
+  text(ctx, 'You are the vale courier. Cross one open valley', 260, 222, 17.5, '#ffffff', 'center', 700);
+  text(ctx, 'on foot and by cart, morning to starlit night:', 260, 246, 17.5, '#ffffff', 'center', 700);
+  text(ctx, 'follow the gold route, chat with the villagers,', 260, 270, 17.5, '#ffffff', 'center', 700);
+  text(ctx, 'light the beacon, bring the crystal home.', 260, 294, 17.5, '#ffffff', 'center', 700);
   QUESTS.forEach((q, i) => {
-    star(ctx, 68, 340 + i * 35, 11, '#ffd166', '#8a5a00');
-    text(ctx, `${i + 1}. ${q.verb} — ${q.place}`, 90, 340 + i * 35, 16, '#ffffff');
+    star(ctx, 62, 326 + i * 27, 10, '#ffd166', '#8a5a00');
+    text(ctx, `${i + 1}. ${q.verb} — ${q.place}`, 84, 326 + i * 27, 15, '#ffffff');
   });
-  text(ctx, 'WASD / arrows — walk & drive    E — enter cart', 260, 570, 17.5, '#ffe9a8', 'center');
-  text(ctx, 'SHIFT hurry · CLICK go there · P/M/R pause/mute/restart', 260, 598, 15.5, '#ffe9a8', 'center', 700);
+  text(ctx, 'WASD walk & drive · E cart · T talk', 260, 582, 17, '#ffe9a8', 'center');
+  text(ctx, 'SHIFT hurry · CLICK go there · P/M/R pause/mute/restart', 260, 606, 15, '#ffe9a8', 'center', 700);
   // Start button.
   const pulse = 1 + Math.sin(world.time * 4) * 0.02;
   ctx.save();
@@ -1003,21 +1115,21 @@ function drawStartScreen(ctx, world) {
 function drawWinScreen(ctx, world) {
   ctx.fillStyle = 'rgba(13,34,22,0.38)';
   ctx.fillRect(0, 0, VIEW_W, VIEW_H);
-  panel(ctx, 64, 92, 560, 536, 0.95);
-  text(ctx, '🎉 FESTIVAL', 344, 152, 52, '#ffd166', 'center');
-  text(ctx, 'COMPLETE!', 344, 204, 52, '#ffffff', 'center');
-  text(ctx, 'You crossed the whole vale and lit the beacon.', 344, 244, 20, '#cfe8c9', 'center', 700);
+  panel(ctx, 64, 64, 560, 592, 0.95);
+  text(ctx, '🎉 FESTIVAL', 344, 118, 50, '#ffd166', 'center');
+  text(ctx, 'COMPLETE!', 344, 168, 50, '#ffffff', 'center');
+  text(ctx, 'You crossed the whole vale and lit the beacon.', 344, 206, 20, '#cfe8c9', 'center', 700);
   QUESTS.forEach((q, i) => {
-    text(ctx, '✔', 108, 292 + i * 37, 22, '#06d6a0', 'center');
-    text(ctx, `${q.verb} — ${q.place}`, 134, 292 + i * 37, 19, '#ffffff');
+    text(ctx, '✔', 104, 244 + i * 28, 20, '#06d6a0', 'center');
+    text(ctx, `${q.verb} — ${q.place}`, 130, 244 + i * 28, 17.5, '#ffffff');
   });
   const mins = Math.floor(world.clock / 60);
   const secs = Math.floor(world.clock % 60).toString().padStart(2, '0');
-  text(ctx, `Time ${mins}:${secs}    Coins ${world.coins}    Score ${world.score}`, 344, 532, 23, '#ffe9a8', 'center');
-  text(ctx, `Landmarks discovered: ${world.discovered.size} / 8`, 344, 566, 20, '#cfe8c9', 'center', 700);
+  text(ctx, `Time ${mins}:${secs}    Coins ${world.coins}    Score ${world.score}`, 344, 516, 22, '#ffe9a8', 'center');
+  text(ctx, `Landmarks ${world.discovered.size}/8 · villagers chatted ${world.talkedCount}/10`, 344, 544, 19, '#cfe8c9', 'center', 700);
   const pulse = 1 + Math.sin(world.time * 4) * 0.02;
   ctx.save();
-  ctx.translate(344, 598);
+  ctx.translate(344, 600);
   ctx.scale(pulse, pulse);
   rr(ctx, -170, -24, 340, 48, 24);
   ctx.fillStyle = '#e4572e';
@@ -1124,6 +1236,8 @@ export function drawGame(ctx, world) {
   ctx.restore();
 
   drawObjectiveBeacon(ctx, world, cam);
+  drawSky(ctx, world, cam);
+  drawTalk(ctx, world, cam);
 
   // Warm vignette.
   const vig = ctx.createRadialGradient(VIEW_W / 2, VIEW_H / 2, VIEW_H * 0.42, VIEW_W / 2, VIEW_H / 2, VIEW_H * 0.95);
