@@ -115,14 +115,19 @@ function applyShot(name) {
     return;
   }
   if (name === 'cover') {
-    // Golden dusk at the market: courier chatting with Mabel beside the
-    // loaded cart, lamps coming on, quest 2 route west on the minimap.
+    // Golden dusk at the market: courier chatting with Mabel, Biscuit at
+    // his heels, loaded cart beside them, lamps coming on, quest 2 route
+    // west on the minimap and lost parcels still marked orange.
     world.mode = 'play';
     world.dayT = 0.70; world.weather = 'sun'; world.rainAmt = 0;
     world.questIndex = 1;
     world.carrying = '3 parcels';
-    world.coins = 50; world.score = 140; world.clock = 74;
+    world.coins = 80; world.score = 230; world.clock = 74;
     world.talkedCount = 1;
+    world.parcelsFound = 3;
+    world.parcels.forEach((p, i) => { p.found = i < 3; });
+    world.dog.x = 1342; world.dog.y = 1492; world.dog.dir = 1;
+    world.dog.moving = true; world.dog.phase = 2.6;
     world.player.x = 1462; world.player.y = 1408; world.player.dir = 1;
     world.player.walkPhase = 2.2; world.player.moving = true; world.player.speed = 180;
     world.cart.x = 1618; world.cart.y = 1468; world.cart.angle = -0.38;
@@ -139,15 +144,21 @@ function applyShot(name) {
     return;
   }
   if (name === 'play') {
-    // Driving the cart west on the mill road through passing rain.
+    // Driving the cart west on the mill road through passing rain,
+    // Biscuit riding the parcel bed, a lost parcel waiting up the road.
     world.mode = 'play';
     world.dayT = 0.56; world.weather = 'rain'; world.rainAmt = 1;
     world.questIndex = 1;
     world.carrying = '3 parcels';
-    world.coins = 50; world.score = 150; world.clock = 168;
+    world.coins = 90; world.score = 270; world.clock = 168;
+    world.parcelsFound = 4;
+    world.parcels.forEach((p, i) => { p.found = i < 4 && i !== 1; });
     world.driving = true;
     world.cart.x = 845; world.cart.y = 1148; world.cart.angle = Math.PI + 0.42;
     world.cart.speed = 430; world.cart.wheel = 9;
+    world.dog.x = world.cart.x - Math.cos(world.cart.angle) * 34;
+    world.dog.y = world.cart.y - Math.sin(world.cart.angle) * 34 - 6;
+    world.dog.dir = -1; world.dog.moving = true; world.dog.phase = 4.1;
     world.player.x = world.cart.x; world.player.y = world.cart.y;
     world.cam.x = 780; world.cam.y = 988;
     world.discovered = new Set(['market', 'clock', 'pine']);
@@ -156,13 +167,18 @@ function applyShot(name) {
     return;
   }
   if (name === 'end') {
-    // Starlit festival night: lamps, moon, all 9 quests checked.
+    // Starlit festival night: lamps, moon, all 12 quests checked and
+    // every lost parcel recovered, Biscuit celebrating beside you.
     world.mode = 'win';
     world.dayT = 0.86; world.weather = 'sun'; world.rainAmt = 0;
     world.questIndex = QUESTS.length;
-    world.coins = 450; world.score = 1150; world.clock = 754;
+    world.coins = 720; world.score = 1960; world.clock = 754;
     world.talkedCount = 10;
+    world.parcelsFound = world.parcels.length;
+    world.parcels.forEach(p => { p.found = true; });
     world.player.x = 2025; world.player.y = 1385; world.player.dir = -1;
+    world.dog.x = 1938; world.dog.y = 1448; world.dog.dir = 1;
+    world.dog.moving = false; world.dog.phase = 1.2;
     world.cart.x = 1975; world.cart.y = 1510; world.cart.angle = -0.3;
     world.cam.x = 1720; world.cam.y = 1210;
     world.discovered = new Set(['market', 'clock', 'mill', 'bridge', 'pine', 'farm', 'falls', 'beacon']);
