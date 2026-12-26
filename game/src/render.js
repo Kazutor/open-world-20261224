@@ -1,6 +1,7 @@
 // All art is drawn in code on one 1280x720 canvas: the valley terrain, roads
-// and river, 8 named landmarks, the courier and cart, HUD quest banner,
-// minimap with the gold route, and the start-map / festival-complete screens.
+// and river, 8 named landmarks, the courier, Biscuit the dog, the cart and
+// 12 lost parcels, HUD quest banner with the parcel counter, minimap with
+// the gold route, and the start-map / festival-complete screens.
 
 import {
   VIEW_W, VIEW_H, WORLD_W, WORLD_H, NODES, ROADS, RIVER, BRIDGE,
@@ -799,6 +800,129 @@ function drawCart(ctx, world) {
   }
 }
 
+// Biscuit: a small brown dog with a red bandana, floppy ears, a wagging
+// tail and a name plate. Legs trot when moving; the nose lifts and a
+// "sniff!" bubble pops when he has caught a lost parcel's scent.
+function drawDog(ctx, world) {
+  const dog = world.dog;
+  const trot = dog.moving ? Math.sin(dog.phase) * 7 : 0;
+  const bob = dog.moving ? Math.abs(Math.sin(dog.phase)) * 3 : Math.sin(world.time * 2.4) * 1;
+  const wag = Math.sin(world.time * (dog.sniffing ? 16 : 9)) * 0.55;
+  ctx.save();
+  ctx.translate(dog.x, dog.y);
+  ctx.scale(dog.dir, 1);
+  shadow(ctx, 0, 12, 30, 9);
+  // Tail, wagging hard.
+  ctx.strokeStyle = '#8a5a2b';
+  ctx.lineWidth = 7;
+  ctx.lineCap = 'round';
+  ctx.beginPath();
+  ctx.moveTo(-26, -16 - bob);
+  ctx.quadraticCurveTo(-40, -26 - bob, -38 + wag * 10, -40 - bob);
+  ctx.stroke();
+  // Legs.
+  ctx.strokeStyle = '#6b4423';
+  ctx.lineWidth = 7;
+  for (const [lx, ph] of [[-18, 0], [-8, Math.PI], [14, Math.PI], [23, 0]]) {
+    const swing = dog.moving ? Math.sin(dog.phase + ph) * 8 : 0;
+    ctx.beginPath();
+    ctx.moveTo(lx, -8 - bob);
+    ctx.lineTo(lx + swing, 10);
+    ctx.stroke();
+  }
+  // Body with a cream chest patch.
+  ctx.fillStyle = '#b07a3f';
+  ctx.beginPath();
+  ctx.ellipse(0, -18 - bob, 30, 17, 0, 0, 6.29);
+  ctx.fill();
+  ctx.fillStyle = '#f3e2c2';
+  ctx.beginPath();
+  ctx.ellipse(16, -13 - bob, 15, 11, 0.3, 0, 6.29);
+  ctx.fill();
+  ctx.fillStyle = '#8a5a2b';
+  ctx.beginPath();
+  ctx.ellipse(-12, -24 - bob, 13, 9, -0.3, 0, 6.29);
+  ctx.fill();
+  // Head: snout, nose, floppy ear, bright eye.
+  const headLift = dog.sniffing ? -5 : 0;
+  ctx.fillStyle = '#b07a3f';
+  ctx.beginPath();
+  ctx.arc(30, -32 - bob + headLift, 15, 0, 6.29);
+  ctx.fill();
+  ctx.fillStyle = '#f3e2c2';
+  ctx.beginPath();
+  ctx.ellipse(43, -27 - bob + headLift, 11, 7.5, 0.15, 0, 6.29);
+  ctx.fill();
+  ctx.fillStyle = '#263238';
+  ctx.beginPath();
+  ctx.arc(52, -30 - bob + headLift, 4.2, 0, 6.29);
+  ctx.fill();
+  ctx.beginPath();
+  ctx.arc(34, -36 - bob + headLift, 3, 0, 6.29);
+  ctx.fill();
+  ctx.fillStyle = '#ffffff';
+  ctx.beginPath();
+  ctx.arc(35, -37 - bob + headLift, 1.2, 0, 6.29);
+  ctx.fill();
+  // Floppy ear, bouncing with the trot.
+  ctx.fillStyle = '#6b4423';
+  ctx.beginPath();
+  ctx.ellipse(22, -34 - bob + headLift + trot * 0.25, 8, 15, 0.5, 0, 6.29);
+  ctx.fill();
+  // Red bandana with a gold tag.
+  ctx.fillStyle = '#e4572e';
+  ctx.beginPath();
+  ctx.moveTo(16, -24 - bob);
+  ctx.lineTo(34, -22 - bob);
+  ctx.lineTo(25, -8 - bob);
+  ctx.closePath();
+  ctx.fill();
+  ctx.fillStyle = '#ffd166';
+  ctx.beginPath();
+  ctx.arc(25, -13 - bob, 3.4, 0, 6.29);
+  ctx.fill();
+  ctx.restore();
+  // Name plate + sniff bubble.
+  ctx.font = `800 13px ${FONT}`;
+  const label = dog.sniffing ? `${dog.name} · sniff!` : dog.name;
+  const w = ctx.measureText(label).width + 18;
+  rr(ctx, dog.x - w / 2, dog.y - 82, w, 23, 11);
+  ctx.fillStyle = dog.sniffing ? 'rgba(180,60,20,0.92)' : 'rgba(16,34,24,0.85)';
+  ctx.fill();
+  text(ctx, label, dog.x, dog.y - 70, 13, '#ffffff', 'center');
+}
+
+// A lost parcel: a taped crate with a pulsing gold ring so it reads at a
+// glance, plus a tiny "?" tag — someone is waiting for this delivery.
+function drawLostParcel(ctx, parcel, time) {
+  const pulse = 1 + Math.sin(time * 3.4 + parcel.x * 0.01) * 0.14;
+  shadow(ctx, parcel.x + 3, parcel.y + 14, 26, 9);
+  ctx.strokeStyle = 'rgba(255,209,102,0.95)';
+  ctx.lineWidth = 3.5;
+  ctx.beginPath();
+  ctx.ellipse(parcel.x, parcel.y + 8, 34 * pulse, 15 * pulse, 0, 0, 6.29);
+  ctx.stroke();
+  ctx.fillStyle = '#d9a05b';
+  rr(ctx, parcel.x - 20, parcel.y - 26, 40, 34, 5);
+  ctx.fill();
+  ctx.strokeStyle = '#8a5a2b';
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.moveTo(parcel.x - 20, parcel.y - 9);
+  ctx.lineTo(parcel.x + 20, parcel.y - 9);
+  ctx.moveTo(parcel.x, parcel.y - 26);
+  ctx.lineTo(parcel.x, parcel.y + 8);
+  ctx.stroke();
+  ctx.fillStyle = '#e4572e';
+  ctx.beginPath();
+  ctx.arc(parcel.x + 20, parcel.y - 30, 11, 0, 6.29);
+  ctx.fill();
+  ctx.lineWidth = 2.5;
+  ctx.strokeStyle = '#ffffff';
+  ctx.stroke();
+  text(ctx, '?', parcel.x + 20, parcel.y - 29, 15, '#ffffff', 'center');
+}
+
 function drawSheep(ctx, sheep, time) {
   const graze = Math.sin(time * 0.8 + sheep.phase) > 0.35;
   shadow(ctx, sheep.x + 4, sheep.y + 16, 30, 9);
@@ -886,6 +1010,22 @@ export function drawMap(ctx, world, x, y, w, h, withLabels) {
   }
   const quest = currentQuest(world);
   if (quest) star(ctx, px(quest.x), py(quest.y), withLabels ? 17 : 11, '#ffd166', '#8a5a00');
+  // Lost parcels still out there: small orange crates on the map.
+  for (const parcel of world.parcels) {
+    if (parcel.found) continue;
+    ctx.fillStyle = '#e4572e';
+    ctx.strokeStyle = '#ffffff';
+    ctx.lineWidth = 1.8;
+    const s = withLabels ? 9 : 7;
+    rr(ctx, px(parcel.x) - s / 2, py(parcel.y) - s / 2, s, s, 2);
+    ctx.fill(); ctx.stroke();
+  }
+  // Biscuit: a brown dot trotting beside you.
+  ctx.fillStyle = '#8a5a2b';
+  ctx.beginPath(); ctx.arc(px(world.dog.x), py(world.dog.y), withLabels ? 6 : 4.5, 0, 6.29); ctx.fill();
+  ctx.lineWidth = 2;
+  ctx.strokeStyle = '#ffffff';
+  ctx.stroke();
   // Cart + player arrow.
   ctx.fillStyle = '#0e7c86';
   rr(ctx, px(world.cart.x) - 6, py(world.cart.y) - 4, 12, 8, 3); ctx.fill();
@@ -1045,8 +1185,8 @@ function drawHud(ctx, world) {
   const speed = Math.round((world.driving ? world.cart.speed : world.player.speed) / 9);
   const skyIcon = world.rainAmt > 0.4 ? 'RAIN' : daylight(world) < 0.35 ? 'NIGHT'
     : daylight(world) < 0.75 ? 'DUSK' : 'DAY';
-  text(ctx, `Coins ${world.coins}  ★ ${world.score}  ${mins}:${secs}  ${world.discovered.size}/8 landmarks  talked ${world.talkedCount}/10  ${clockLabel(world)} ${skyIcon}  ${speed} km/h`,
-       36, VIEW_H - 36, 18.5, '#ffffff');
+  text(ctx, `Coins ${world.coins}  ★ ${world.score}  ${mins}:${secs}  parcels ${world.parcelsFound}/${world.parcels.length}  talked ${world.talkedCount}/10  ${world.discovered.size}/8 places  ${clockLabel(world)} ${skyIcon}`,
+       36, VIEW_H - 36, 18, '#ffffff');
   text(ctx, 'WASD · E cart · T talk · SHIFT · CLICK · P/M/R',
        VIEW_W - 36, VIEW_H - 36, 16, '#cfe8c9', 'right', 700);
   // Toast.
@@ -1078,18 +1218,18 @@ function drawStartScreen(ctx, world) {
   panel(ctx, 34, 30, 452, 660, 0.94);
   text(ctx, 'EMBERWICK', 260, 84, 54, '#ffd166', 'center');
   text(ctx, 'VALE COURIER', 260, 134, 54, '#ffffff', 'center');
-  text(ctx, '1 open valley · 8 landmarks · 9 quests', 260, 168, 19, '#cfe8c9', 'center', 700);
-  text(ctx, 'day-night + rain · talk to 10 villagers', 260, 192, 19, '#cfe8c9', 'center', 700);
-  text(ctx, 'You are the vale courier. Cross one open valley', 260, 222, 17.5, '#ffffff', 'center', 700);
-  text(ctx, 'on foot and by cart, morning to starlit night:', 260, 246, 17.5, '#ffffff', 'center', 700);
-  text(ctx, 'follow the gold route, chat with the villagers,', 260, 270, 17.5, '#ffffff', 'center', 700);
-  text(ctx, 'light the beacon, bring the crystal home.', 260, 294, 17.5, '#ffffff', 'center', 700);
+  text(ctx, '1 open valley · 8 landmarks · 12 quests', 260, 168, 19, '#cfe8c9', 'center', 700);
+  text(ctx, 'dog companion · 12 lost parcels to find', 260, 192, 19, '#cfe8c9', 'center', 700);
+  text(ctx, 'You are the vale courier, and Biscuit is your dog.', 260, 218, 17.5, '#ffffff', 'center', 700);
+  text(ctx, 'Cross one open valley on foot and by cart,', 260, 240, 17.5, '#ffffff', 'center', 700);
+  text(ctx, 'morning to starlit night: follow the gold route,', 260, 262, 17.5, '#ffffff', 'center', 700);
+  text(ctx, 'chat with villagers, recover every lost parcel.', 260, 284, 17.5, '#ffffff', 'center', 700);
   QUESTS.forEach((q, i) => {
-    star(ctx, 62, 326 + i * 27, 10, '#ffd166', '#8a5a00');
-    text(ctx, `${i + 1}. ${q.verb} — ${q.place}`, 84, 326 + i * 27, 15, '#ffffff');
+    star(ctx, 62, 310 + i * 21, 9, '#ffd166', '#8a5a00');
+    text(ctx, `${i + 1}. ${q.verb} — ${q.place}`, 84, 310 + i * 21, 14.5, '#ffffff');
   });
-  text(ctx, 'WASD walk & drive · E cart · T talk', 260, 582, 17, '#ffe9a8', 'center');
-  text(ctx, 'SHIFT hurry · CLICK go there · P/M/R pause/mute/restart', 260, 606, 15, '#ffe9a8', 'center', 700);
+  text(ctx, 'WASD walk & drive · E cart · T talk', 260, 574, 17, '#ffe9a8', 'center');
+  text(ctx, 'SHIFT hurry · CLICK go there · P/M/R pause/mute/restart', 260, 598, 15, '#ffe9a8', 'center', 700);
   // Start button.
   const pulse = 1 + Math.sin(world.time * 4) * 0.02;
   ctx.save();
@@ -1107,7 +1247,7 @@ function drawStartScreen(ctx, world) {
   panel(ctx, 510, 30, 736, 660, 0.94);
   text(ctx, 'MAP OF EMBERWICK VALE — 8 LANDMARKS, 1 GOLD ROUTE', 878, 62, 21, '#ffd166', 'center');
   drawMap(ctx, world, 536, 88, 684, 513, true);
-  text(ctx, '★ = your quest   ▲ = you   ■ = your cart   gold dashes = route by road',
+  text(ctx, '★ quest   ▲ you   ● Biscuit   ■ cart   ■ lost parcel   gold = route',
        878, 632, 18, '#cfe8c9', 'center', 700);
   text(ctx, 'Cross the Stonebridge, or the river will stop you!', 878, 660, 18, '#ffe9a8', 'center');
 }
@@ -1120,13 +1260,13 @@ function drawWinScreen(ctx, world) {
   text(ctx, 'COMPLETE!', 344, 168, 50, '#ffffff', 'center');
   text(ctx, 'You crossed the whole vale and lit the beacon.', 344, 206, 20, '#cfe8c9', 'center', 700);
   QUESTS.forEach((q, i) => {
-    text(ctx, '✔', 104, 244 + i * 28, 20, '#06d6a0', 'center');
-    text(ctx, `${q.verb} — ${q.place}`, 130, 244 + i * 28, 17.5, '#ffffff');
+    text(ctx, '✔', 104, 238 + i * 21.5, 18, '#06d6a0', 'center');
+    text(ctx, `${q.verb} — ${q.place}`, 130, 238 + i * 21.5, 16, '#ffffff');
   });
   const mins = Math.floor(world.clock / 60);
   const secs = Math.floor(world.clock % 60).toString().padStart(2, '0');
-  text(ctx, `Time ${mins}:${secs}    Coins ${world.coins}    Score ${world.score}`, 344, 516, 22, '#ffe9a8', 'center');
-  text(ctx, `Landmarks ${world.discovered.size}/8 · villagers chatted ${world.talkedCount}/10`, 344, 544, 19, '#cfe8c9', 'center', 700);
+  text(ctx, `Time ${mins}:${secs}    Coins ${world.coins}    Score ${world.score}`, 344, 512, 22, '#ffe9a8', 'center');
+  text(ctx, `Landmarks ${world.discovered.size}/8 · chatted ${world.talkedCount}/10 · parcels ${world.parcelsFound}/${world.parcels.length}`, 344, 540, 19, '#cfe8c9', 'center', 700);
   const pulse = 1 + Math.sin(world.time * 4) * 0.02;
   ctx.save();
   ctx.translate(344, 600);
@@ -1168,6 +1308,14 @@ export function drawGame(ctx, world) {
     }
   }
   for (const sheep of world.sheep) items.push({ y: sheep.y + 18, draw: () => drawSheep(ctx, sheep, world.time) });
+  for (const parcel of world.parcels) {
+    if (!parcel.found && Math.abs(parcel.x - cam.x) < 820 && Math.abs(parcel.y - cam.y) < 520) {
+      items.push({ y: parcel.y + 10, draw: () => drawLostParcel(ctx, parcel, world.time) });
+    }
+  }
+  // While driving Biscuit rides ON the cart bed, so he draws after it.
+  items.push({ y: world.driving ? world.cart.y + 40 : world.dog.y + 6,
+               draw: () => drawDog(ctx, world) });
   for (const npc of world.npcs) {
     items.push({
       y: npc.y,
