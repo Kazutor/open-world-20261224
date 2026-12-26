@@ -1,9 +1,11 @@
-// World simulation: the courier on foot, the delivery cart, NPC villagers,
-// quest chain, gold route finding over the road graph, and collisions.
+// World simulation: the courier on foot, the delivery cart, Biscuit the
+// dog, NPC villagers, the 12-quest chain, 12 lost parcels to recover, gold
+// route finding over the road graph, and collisions.
 
 import {
   WORLD_W, WORLD_H, NODES, ROADS, RIVER, BRIDGE, LANDMARKS, QUESTS,
-  HOUSES, NPC_NAMES, NPC_COLORS, NPC_LINES, makeRng, dist, distToSegment,
+  HOUSES, NPC_NAMES, NPC_COLORS, NPC_LINES, DOG_NAME, DOG_SNIFF_RADIUS,
+  LOST_PARCELS, makeRng, dist, distToSegment,
 } from './config.js';
 import * as audio from './audio.js';
 
@@ -29,6 +31,11 @@ export function createWorld() {
     questIndex: 0, carrying: null, toast: null, toastT: 0,
     discovered: new Set(['market']),
     player: { x: 1540, y: 1452, vx: 0, vy: 0, dir: 1, walkPhase: 0, moving: false, speed: 0 },
+    // Biscuit starts at the courier's heels, tail already wagging.
+    dog: { name: DOG_NAME, x: 1486, y: 1496, dir: 1, phase: 0, moving: false,
+           sniffing: false, barkT: 0 },
+    parcels: LOST_PARCELS.map(p => ({ x: p.x, y: p.y, found: false })),
+    parcelsFound: 0,
     cart: { x: 1652, y: 1478, angle: -0.5, speed: 0, wheel: 0 },
     driving: false,
     moveTarget: null,
@@ -249,6 +256,79 @@ function completeQuest(world) {
   else audio.sfxDeliver();
 }
 
+// Biscuit's brain: ride the cart bed while driving; on foot, dash toward
+// the nearest lost parcel inside sniffing range (nose up, barking), else
+// trot to a heel spot behind the courier and sit-wag when caught up.
+function updateDog(world, dt) {
+  const dog = world.dog;
+  if (dog.barkT > 0) dog.barkT -= dt;
+  if (world.driving) {
+    // Perched on the parcel bed, ears in the wind.
+    dog.x = world.cart.x - Math.cos(world.cart.angle) * 34;
+    dog.y = world.cart.y - Math.sin(world.cart.angle) * 34 - 6;
+    dog.dir = Math.cos(world.cart.angle) >= 0 ? 1 : -1;
+    dog.moving = world.cart.speed > 12;
+    dog.sniffing = false;
+    dog.phase += dt * (dog.moving ? 11 : 3);
+    return;
+  }
+  const p = world.player;
+  let target = null;
+  let bestD = DOG_SNIFF_RADIUS;
+  for (const parcel of world.parcels) {
+    if (parcel.found) continue;
+    const d = dist(p.x, p.y, parcel.x, parcel.y);
+    if (d < bestD) { bestD = d; target = parcel; }
+  }
+  dog.sniffing = Boolean(target) && world.mode === 'play';
+  if (dog.sniffing && dog.barkT <= 0 && bestD > 150) {
+    dog.barkT = 5;
+    world.toast = `${DOG_NAME} smells a lost parcel nearby!`;
+    world.toastT = Math.max(world.toastT, 2.4);
+  }
+  const heelX = p.x - p.dir * 58;
+  const heelY = p.y + 26;
+  const tx = target ? target.x : heelX;
+  const ty = target ? target.y + 18 : heelY;
+  const d = dist(dog.x, dog.y, tx, ty);
+  const stopAt = target ? 34 : 16;
+  if (d > stopAt) {
+    const speed = Math.min(430, 190 + d * 1.15);
+    dog.x += (tx - dog.x) / d * speed * dt;
+    dog.y += (ty - dog.y) / d * speed * dt;
+    dog.moving = true;
+    if (Math.abs(tx - dog.x) > 6) dog.dir = tx >= dog.x ? 1 : -1;
+    dog.phase += dt * speed / 9;
+    // No tree/house collision for Biscuit — a dog squeezes through gaps
+    // that stop a courier, and he must never get stuck behind a trunk.
+    dog.x = Math.max(60, Math.min(WORLD_W - 60, dog.x));
+    dog.y = Math.max(60, Math.min(WORLD_H - 60, dog.y));
+  } else {
+    dog.moving = false;
+    dog.phase += dt * 6; // happy tail-wag idle
+    if (!target && Math.abs(p.x - dog.x) > 8) dog.dir = p.x >= dog.x ? 1 : -1;
+  }
+}
+
+// Driving or walking over a lost parcel recovers it.
+function collectParcels(world, actor) {
+  for (const parcel of world.parcels) {
+    if (parcel.found) continue;
+    if (dist(actor.x, actor.y, parcel.x, parcel.y) < 76) {
+      parcel.found = true;
+      world.parcelsFound += 1;
+      world.score += 30;
+      world.coins += 10;
+      burst(world, parcel.x, parcel.y - 18, ['#ffd166', '#d9a05b', '#ffffff'], 26, 190);
+      world.toast = world.parcelsFound >= world.parcels.length
+        ? `All ${world.parcels.length} lost parcels recovered — good dog, ${DOG_NAME}!`
+        : `Lost parcel recovered ${world.parcelsFound}/${world.parcels.length}  (+30)`;
+      world.toastT = 3.2;
+      audio.sfxPickup();
+    }
+  }
+}
+
 export function toggleCart(world) {
   if (world.mode !== 'play') return;
   if (world.driving) {
@@ -311,6 +391,7 @@ export function updateWorld(world, input, dt) {
     bird.y += Math.sin(world.time * 1.4 + bird.phase) * 16 * dt;
     if (bird.x > WORLD_W + 80) { bird.x = -80; bird.y = 180 + Math.random() * 520; }
   }
+  if (!world.shotFrozen) updateDog(world, dt);
   for (const p of world.particles) {
     p.t += dt; p.x += p.vx * dt; p.y += p.vy * dt; p.vy += 320 * dt;
   }
@@ -395,6 +476,7 @@ export function updateWorld(world, input, dt) {
   }
   const quest = currentQuest(world);
   if (quest && dist(actor.x, actor.y, quest.x, quest.y) < 92) completeQuest(world);
+  collectParcels(world, actor);
 
   // Refresh the gold route a few times a second.
   const key = world.questIndex + ':' + Math.round(actor.x / 90) + ':' + Math.round(actor.y / 90);
