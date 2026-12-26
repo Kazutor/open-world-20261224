@@ -1,4 +1,4 @@
-# Emberwick Vale Courier II — 1 open valley, 8 landmarks, 9 quests, day-night + rain, talk to 10 villagers
+# Emberwick Vale Courier III — 1 open valley, 8 landmarks, 12 quests, dog companion, 12 lost parcels
 
 [![make.fun bounty](https://make.fun/badge/best-open-world-game-20261224-0000.svg)](https://make.fun/bounty/best-open-world-game-20261224-0000)
 [![rank](https://make.fun/badge/best-open-world-game-20261224-0000/Kazutor/open-world-20261224/rank.svg)](https://make.fun/bounty/best-open-world-game-20261224-0000)
@@ -7,10 +7,11 @@
 Entry for the make.fun bounty [best-open-world-game-20261224-0000](https://make.fun/bounty/best-open-world-game-20261224-0000).
 
 A complete original open-world courier game: one 3200×2400 valley you cross on
-foot and by delivery cart — Emberwick Market, Clocktower Square, Willow Mill,
-Stonebridge over the river, Pinewatch Tower, Sunflower Farm, Crystal Falls and
-Beacon Hill, all named on screen and on the map. Every pixel is drawn in code
-on a 1280×720 canvas; no external assets, no network requests.
+foot and by delivery cart, with Biscuit the dog trotting at your heels —
+Emberwick Market, Clocktower Square, Willow Mill, Stonebridge over the river,
+Pinewatch Tower, Sunflower Farm, Crystal Falls and Beacon Hill, all named on
+screen and on the map. Every pixel is drawn in code on a 1280×720 canvas; no
+external assets, no network requests.
 
 ## The world
 
@@ -29,11 +30,19 @@ on a 1280×720 canvas; no external assets, no network requests.
   bridge (the only river crossing), a pine lookout tower, a red barn with
   sunflowers and silo, a waterfall with rainbow and crystals, and a striped
   beacon whose beam sweeps the vale once lit. Discovering each scores +25.
-- **A task** — a 9-quest chain criss-crossing the valley from morning to
+- **A task** — a 12-quest chain criss-crossing the valley from morning to
   starlit night: parcels to the mill, flour up to Pinewatch (ring the bell),
-  lantern oil from the farm, light Beacon Hill, a festival crystal from the
-  falls, warn the bridge keeper, gather sunflowers, and return to Clocktower
-  Square for the festival-complete screen with time, coins and score.
+  lantern oil from the farm, round up the stray sheep, light Beacon Hill, a
+  festival crystal from the falls, warn the bridge keeper, collect river
+  pearls, gather sunflowers, fetch the festival pies, and return to
+  Clocktower Square for the festival-complete screen with time, coins, score
+  and your lost-parcel count.
+- **A dog companion** — Biscuit follows on foot, rides the cart bed when you
+  drive, and dashes nose-first toward any lost parcel he can smell, barking
+  a warning toast so you never walk past one.
+- **12 lost parcels** — crates that fell off carts along the roads, marked
+  orange on the minimap with a pulsing ring in the world; recover each for
+  +30 score and +10 coins, counted live in the HUD (`parcels n/12`).
 - **Day-night + weather** — a full 4-minute day cycle (morning gold, dusk
   amber, starlit night with moon, village lamps and a courier lantern) and
   passing rain that veils the vale, plus a live clock + DAY/DUSK/NIGHT/RAIN
